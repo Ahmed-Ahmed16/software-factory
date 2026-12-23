@@ -1,0 +1,87 @@
+"""Read the review record that a reviewer leaves on a pull request.
+
+The format is described in templates/review-record.md.
+"""
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+FIRST_KEY = "factory-review"
+KEYS = {FIRST_KEY, "commit", "kind", "p0", "p1", "risky", "reason"}
+KINDS = {"fresh", "debate", "fallback"}
+
+
+class ReviewError(ValueError):
+    """A review record can not be read. The message says what to fix."""
+
+
+@dataclass(frozen=True)
+class Review:
+    commit: str
+    kind: str
+    p0: int
+    p1: int
+    risky: bool
+    reason: str
+
+
+def review_of(commit: str, comments: Sequence[str]) -> Review | None:
+    """Return the newest record for this commit. Comments run from old to new.
+
+    A broken record that is newer than the match is an error, because it may
+    have been meant to replace it.
+    """
+    for comment in reversed(comments):
+        review = parse(comment)
+        if review is not None and review.commit == commit:
+            return review
+    return None
+
+
+def parse(comment: str) -> Review | None:
+    """Read the record in one comment, or return None when it has none."""
+    lines = comment.splitlines()
+    starts = [n for n, line in enumerate(lines) if line.startswith(f"{FIRST_KEY}:")]
+    if not starts:
+        return None
+    if len(starts) > 1:
+        raise ReviewError("one comment holds two review records")
+
+    found: dict[str, str] = {}
+    for line in lines[starts[0] :]:
+        key, colon, value = line.partition(":")
+        if not colon or key not in KEYS:
+            break
+        if key in found:
+            raise ReviewError(f"{key} appears twice in the review record")
+        found[key] = value.strip()
+    if missing := sorted(KEYS - found.keys()):
+        raise ReviewError(f"missing from the review record: {', '.join(missing)}")
+
+    if found[FIRST_KEY] != "1":
+        raise ReviewError(f"{FIRST_KEY} must be 1")
+    if not re.fullmatch(r"[0-9a-f]{40}", found["commit"]):
+        raise ReviewError("commit must be the full 40 character id")
+    if found["kind"] not in KINDS:
+        raise ReviewError(f"kind must be one of: {', '.join(sorted(KINDS))}")
+    if found["risky"] not in ("yes", "no"):
+        raise ReviewError("risky must be yes or no")
+    risky = found["risky"] == "yes"
+    if (risky or found["kind"] == "fallback") and found["reason"] in ("", "none", "___"):
+        raise ReviewError("a risky or fallback review needs a reason")
+
+    return Review(
+        commit=found["commit"],
+        kind=found["kind"],
+        p0=_count(found["p0"], "p0"),
+        p1=_count(found["p1"], "p1"),
+        risky=risky,
+        reason=found["reason"],
+    )
+
+
+def _count(value: str, key: str) -> int:
+    if not re.fullmatch(r"[0-9]{1,4}", value):
+        raise ReviewError(f"{key} must be a whole number")
+    return int(value)
