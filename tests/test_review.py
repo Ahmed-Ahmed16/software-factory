@@ -33,9 +33,26 @@ class Parse(unittest.TestCase):
             self.assertEqual(parse(text), Review(A, "fresh", 0, 0, False, "none"))
 
     def test_other_comments_are_not_records(self):
-        for text in ["", "Looks good", "> factory-review: 1", "The factory-review: 1 format"]:
+        for text in ["", "Looks good", "The factory-review: 1 format", "factory-review is missing"]:
             with self.subTest(text=text):
                 self.assertIsNone(parse(text))
+
+    def test_an_indented_record_is_read(self):
+        for indent in ("    ", "\t", " "):
+            with self.subTest(indent=indent):
+                text = "\n".join(indent + line for line in record(p1="1").splitlines())
+                self.assertEqual(parse(text), Review(A, "fresh", 0, 1, False, "none"))
+
+    def test_a_record_in_another_shape_is_refused_not_skipped(self):
+        for before, after in [("> ", ""), ("- ", ""), ("**", "**"), ("`", "`"), ("| ", " |"), ("\u200b", "")]:
+            with self.subTest(before=before):
+                text = "\n".join(before + line + after for line in record(p1="1").splitlines())
+                with self.assertRaisesRegex(ReviewError, "plain lines"):
+                    parse(text)
+        for first in ("Factory-Review: 1", "factory-review : 1", "**factory-review**: 1"):
+            with self.subTest(first=first):
+                with self.assertRaisesRegex(ReviewError, "plain lines"):
+                    parse(record().replace("factory-review: 1", first))
 
     def test_the_template_has_the_right_lines_and_must_be_filled_in(self):
         template = Path(__file__).parent.parent / "templates/review-record.md"

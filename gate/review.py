@@ -10,6 +10,8 @@ from dataclasses import dataclass
 FIRST_KEY = "factory-review"
 KEYS = {FIRST_KEY, "commit", "kind", "p0", "p1", "risky", "reason"}
 KINDS = {"fresh", "debate", "fallback"}
+# A line that opens a record in any shape: quoted, in a list, bold and so on.
+LOOKS_LIKE_A_RECORD = re.compile(rf"[\W_]*{FIRST_KEY}[\W_]*:", re.IGNORECASE)
 
 
 class ReviewError(ValueError):
@@ -40,13 +42,19 @@ def review_of(commit: str, comments: Sequence[str]) -> Review | None:
 
 
 def parse(comment: str) -> Review | None:
-    """Read the record in one comment, or return None when it has none."""
-    lines = comment.splitlines()
-    starts = [n for n, line in enumerate(lines) if line.startswith(f"{FIRST_KEY}:")]
+    """Read the record in one comment, or return None when it has none.
+
+    Something that looks like a record but can not be read is an error.
+    Skipping it could leave an older, cleaner review in force.
+    """
+    lines = [line.strip() for line in comment.splitlines()]
+    starts = [n for n, line in enumerate(lines) if LOOKS_LIKE_A_RECORD.match(line)]
     if not starts:
         return None
     if len(starts) > 1:
         raise ReviewError("one comment holds two review records")
+    if not lines[starts[0]].startswith(f"{FIRST_KEY}:"):
+        raise ReviewError("write the record as plain lines, as in the template")
 
     found: dict[str, str] = {}
     for line in lines[starts[0] :]:

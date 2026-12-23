@@ -50,6 +50,13 @@ class Decide(unittest.TestCase):
                     comments = [record(kind="debate", **problem)]
                     self.waits(outcome(files, comments, A), "open P0")
 
+    def test_a_newer_review_is_never_skipped_because_of_its_shape(self):
+        newest = record(p1="1")
+        for before in ("    ", "> ", "- "):
+            with self.subTest(before=before):
+                shaped = "\n".join(before + line for line in newest.splitlines())
+                self.assertFalse(outcome(CODE, [record(), shaped]).ready)
+
     def test_a_broken_record_waits_and_says_why(self):
         self.waits(outcome(CODE, [record(kind="quick")]), "kind must be")
 
