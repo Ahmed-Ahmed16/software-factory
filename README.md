@@ -4,7 +4,7 @@ The path a change takes from idea to `main`: who builds it, which checks run, wh
 
 The main idea: **a rule that matters gets a check that fails when the rule is skipped.**
 
-**Status:** the levels, the templates and the merge gate are built. No other project uses the gate yet.
+**Status:** the levels, the templates and the merge gate are built. This repo uses its own gate.
 
 ## The path
 
@@ -36,6 +36,8 @@ It does not know the language, the framework or the database. A new stack needs 
 8. Create a label named `owner-approved`.
 9. Watch the gate on a few pull requests. Until the next step it only reports, and blocks nothing.
 10. Protect the main branch: changes only through pull requests, and both the CI checks and `factory/gate` must be green.
+
+After you add a risky path, comment on each open pull request. The gate reads the rules when something happens on a pull request, so one that is already green stays green until then.
 
 ## How the gate works
 

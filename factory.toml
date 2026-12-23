@@ -1,0 +1,17 @@
+# The factory follows its own rules. The format: templates/factory.toml
+version = 1
+default_level = 3
+
+[checks]
+local = "python -m unittest discover"
+ci = ["check"]
+
+[files]
+max = 35
+generated = []
+docs = ["README.md"]
+
+[[risk]]
+name = "The gate and its rules"
+why = "Every project that uses the gate trusts this code"
+paths = ["gate/**", "tests/**", "action.yml", "templates/**", "LEVELS.md", ".github/**", "factory.toml"]
