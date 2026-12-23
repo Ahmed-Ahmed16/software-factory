@@ -1,0 +1,11 @@
+name: Software factory gate
+description: Sets the factory/gate status on a pull request
+runs:
+  using: composite
+  steps:
+    # This runs the gate's own code. It never downloads the pull request's code.
+    - shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        GATE_TOKEN: ${{ github.token }}
+      run: python3 -m gate.run

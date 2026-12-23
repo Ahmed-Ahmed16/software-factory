@@ -91,6 +91,8 @@ def parse(comment: str) -> Review | None:
 
 def write(review: Review, findings: str = "") -> str:
     """Return the comment to post, or raise ReviewError if the gate would refuse it."""
+    if mention := MENTION.search(findings):
+        raise ReviewError(f"the findings can not contain {mention[0]!r}, it looks like a second record")
     text = f"""```text
 {FIRST_KEY}: 1
 commit: {review.commit}

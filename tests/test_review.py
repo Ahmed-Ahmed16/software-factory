@@ -127,7 +127,7 @@ class Write(unittest.TestCase):
             ({"kind": "fallback"}, "", "reason"),
             ({"reason": "one\np1: 0"}, "", "p1 appears twice"),
             ({"reason": "one\ntwo"}, "", "one line"),
-            ({}, "The factory review is done", "once"),
+            ({}, "The factory review is done", "findings.*'factory review'"),
         ]
         for changes, findings, message in cases:
             with self.subTest(changes=changes, findings=findings):
