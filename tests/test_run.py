@@ -26,7 +26,7 @@ class FakeGitHub:
         for who, text in comments:
             self.add_comment(who, text)
         self.pull = {"state": "open", "changed_files": len(self.file_list), "head": {"sha": A}, **pull}
-        self.same_commit = [self.neighbour(number=7)]
+        self.open_pulls = [self.neighbour(number=7)]
         self.settings = GOOD
         self.statuses = []
         self.broken = None
@@ -50,8 +50,8 @@ class FakeGitHub:
             comment.update(lastEditedAt=when, editor={"login": editor, "__typename": "User"})
         self.comment_list.append(comment)
 
-    def neighbour(self, number, state="open", head=A, base="trunk"):
-        return {"number": number, "state": state, "head": {"sha": head}, "base": {"ref": base}}
+    def neighbour(self, number, head=A, base="trunk"):
+        return {"number": number, "head": {"sha": head}, "base": {"ref": base}}
 
     def send(self, method, path, body=None, raw=False):
         if path == "/graphql":
@@ -76,9 +76,12 @@ class FakeGitHub:
         pages = {
             "pulls/7/files": self.file_list,
             "issues/7/events": self.events,
-            f"commits/{A}/pulls": self.same_commit,
+            # What GitHub gives for a commit that is on the main branch already.
+            f"commits/{A}/pulls": [],
+            "pulls": self.open_pulls,
         }
         if method == "GET" and path in pages:
+            assert path != "pulls" or "state=open" in query, query
             page = int(query.rpartition("page=")[2])
             return json.dumps(pages[path][(page - 1) * 100 : page * 100]).encode()
         if (method, path) == ("GET", "pulls/7"):
@@ -242,7 +245,7 @@ class Run(unittest.TestCase):
         for base in ("trunk", "release"):
             with self.subTest(base=base):
                 fake = FakeGitHub(comments=[(OWNER, record())])
-                fake.same_commit.append(fake.neighbour(number=8, base=base))
+                fake.open_pulls.append(fake.neighbour(number=8, base=base))
                 self.assertFalse(self.go(fake))
                 self.assertIn("#8", fake.statuses[-1][1]["description"])
                 self.assertNotIn("success", [s["state"] for _, s in fake.statuses])
@@ -253,7 +256,7 @@ class Run(unittest.TestCase):
         def send(method, path, body=None, raw=False):
             # The run of the second one has finished. This one now writes last.
             if path.startswith("statuses/") and body["state"] == "success":
-                fake.same_commit.append(fake.neighbour(number=8))
+                fake.open_pulls.append(fake.neighbour(number=8))
             return fake.send(method, path, body, raw)
 
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -264,7 +267,7 @@ class Run(unittest.TestCase):
 
     def test_other_pull_requests_that_do_not_matter(self):
         fake = FakeGitHub(comments=[(OWNER, record())])
-        fake.same_commit += [fake.neighbour(number=9, state="closed"), fake.neighbour(number=10, head=B)]
+        fake.open_pulls.append(fake.neighbour(number=10, head=B))
         self.assertEqual(self.result(fake)[0], "success")
 
     def test_the_old_result_goes_before_anything_can_fail(self):

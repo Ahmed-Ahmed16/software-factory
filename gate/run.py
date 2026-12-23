@@ -90,9 +90,10 @@ def _only_one(number: int, commit: str, github: GitHub) -> None:
     GitHub keeps one status for each commit. A clean pull request would turn
     the other one green too, whatever was reported there.
     """
-    for other in github.pull_requests_with(commit):
-        same_commit = other["head"]["sha"] == commit
-        if same_commit and other["state"] == "open" and other["number"] != number:
+    # GitHub can also list pull requests by commit, but leaves out open ones
+    # when the commit is on the main branch already.
+    for other in github.open_pull_requests():
+        if other["head"]["sha"] == commit and other["number"] != number:
             raise ValueError(f"#{other['number']} has the same commit. Close one, then comment on the other")
 
 
