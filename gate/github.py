@@ -5,9 +5,39 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from dataclasses import dataclass
 
 API = "https://api.github.com"
 PAGE = 100
+# The other GitHub address does not say who edited a comment.
+COMMENTS = """
+query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      comments(first: 100, after: $after) {
+        nodes {
+          author { login __typename }
+          editor { login __typename }
+          lastEditedAt
+          createdAt
+          body
+        }
+        pageInfo { hasNextPage endCursor }
+      }
+    }
+  }
+}
+"""
+
+
+@dataclass(frozen=True)
+class Comment:
+    author: str | None
+    # Who edited it last. None when nobody did.
+    editor: str | None
+    edited: bool
+    created_at: str
+    body: str
 
 
 class GitHub:
@@ -29,8 +59,37 @@ class GitHub:
     def files(self, number: int) -> list[dict]:
         return self._pages(f"pulls/{number}/files")
 
-    def comments(self, number: int) -> list[dict]:
-        return self._pages(f"issues/{number}/comments")
+    def events(self, number: int) -> list[dict]:
+        """Return what happened to the pull request, such as labels, from old to new."""
+        return self._pages(f"issues/{number}/events")
+
+    def pull_requests_with(self, commit: str) -> list[dict]:
+        return self._pages(f"commits/{commit}/pulls")
+
+    def comments(self, number: int) -> list[Comment]:
+        """Return the comments from old to new."""
+        owner, name = self._repository.split("/")
+        found: list[Comment] = []
+        after = None
+        while True:
+            variables = {"owner": owner, "name": name, "number": number, "after": after}
+            answer = json.loads(self._send("POST", "/graphql", {"query": COMMENTS, "variables": variables}))
+            if answer.get("errors"):
+                raise ValueError(f"GitHub did not return the comments: {answer['errors'][0]['message']}")
+            page = answer["data"]["repository"]["pullRequest"]["comments"]
+            for node in page["nodes"]:
+                found.append(
+                    Comment(
+                        author=_login(node["author"]),
+                        editor=_login(node["editor"]),
+                        edited=node["lastEditedAt"] is not None,
+                        created_at=node["createdAt"],
+                        body=node["body"],
+                    )
+                )
+            if not page["pageInfo"]["hasNextPage"]:
+                return found
+            after = page["pageInfo"]["endCursor"]
 
     def comment(self, number: int, text: str) -> None:
         self._send("POST", f"issues/{number}/comments", {"body": text})
@@ -58,8 +117,9 @@ class GitHub:
             page += 1
 
     def _over_the_network(self, method: str, path: str, body: dict | None = None, raw: bool = False) -> bytes:
+        address = path if path.startswith("/") else f"/repos/{self._repository}/{path}"
         request = urllib.request.Request(
-            f"{API}/repos/{self._repository}/{path}",
+            API + address,
             method=method,
             data=None if body is None else json.dumps(body).encode("utf-8"),
             headers={
@@ -76,3 +136,10 @@ class GitHub:
 def _short(message: str) -> str:
     """GitHub refuses a status text above 140 characters."""
     return message if len(message) <= 140 else message[:137] + "..."
+
+
+def _login(account: dict | None) -> str | None:
+    """Return the name GitHub shows, or None for a deleted account."""
+    if account is None:
+        return None
+    return account["login"] + ("[bot]" if account["__typename"] == "Bot" else "")

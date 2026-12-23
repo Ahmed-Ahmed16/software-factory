@@ -8,8 +8,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from gate import settings
-from gate.decision import Change, decide
-from gate.github import GitHub
+from gate.decision import Change, Decision, decide
+from gate.github import Comment, GitHub
 
 LABEL = "owner-approved"
 # Comments by this account come from workflows in the project itself.
@@ -22,21 +22,19 @@ def run(event_name: str, event: Mapping, github: GitHub, owner: str, link: str) 
     number = pull_request_number(event)
     if number is None:
         return True
+    # Until the end, "pending" stands and the merge stays blocked. An older
+    # green result goes first, before anything here can fail.
+    if "pull_request" in event and event["pull_request"]["state"] == "open":
+        github.set_status(event["pull_request"]["head"]["sha"], "pending", "Checking", link)
     pull = github.pull_request(number)
     if pull["state"] != "open":
         return True
     commit = pull["head"]["sha"]
-    # If anything below stops halfway, this stays and the merge stays blocked.
     github.set_status(commit, "pending", "Checking", link)
     try:
         if event_name == "pull_request_target":
             _follow_approval(event, number, github, owner)
-            pull = github.pull_request(number)
-        decision = decide(
-            _change(commit, pull, github.files(number)),
-            settings.load(github.settings_text(pull["base"]["repo"]["default_branch"])),
-            *_comments(pull, github.comments(number), owner),
-        )
+        decision = _decide(number, commit, github, owner)
     except (OSError, ValueError, KeyError) as error:
         github.set_status(commit, "error", f"The gate failed: {error}", link)
         print(f"The gate failed: {error!r}", file=sys.stderr)
@@ -67,33 +65,73 @@ def _follow_approval(event: Mapping, number: int, github: GitHub, owner: str) ->
             github.remove_label(number, LABEL)
 
 
-def _change(commit: str, pull: Mapping, files: Sequence[Mapping]) -> Change:
+def _decide(number: int, commit: str, github: GitHub, owner: str) -> Decision:
+    branch = github.pull_request(number)["base"]["repo"]["default_branch"]
+    rules = settings.load(github.settings_text(branch))
+    files = github.files(number)
+    comments = github.comments(number)
+    events = github.events(number)
+    sharing = github.pull_requests_with(commit)
+    # Read last, so a commit that arrived in the meantime is noticed.
+    pull = github.pull_request(number)
     if pull["head"]["sha"] != commit:
         raise ValueError("a new commit arrived during the check")
+    _one_target(pull, sharing)
+    return decide(
+        _change(pull, files), rules, _reviews(comments, owner), _approved(pull, comments, events, owner)
+    )
+
+
+def _one_target(pull: Mapping, sharing: Sequence[Mapping]) -> None:
+    """Refuse a commit that is also on its way to another branch.
+
+    GitHub keeps one status for each commit, so a green one would open both.
+    """
+    for other in sharing:
+        if (
+            other["state"] == "open"
+            and other["head"]["sha"] == pull["head"]["sha"]
+            and other["base"]["ref"] != pull["base"]["ref"]
+        ):
+            raise ValueError(f"#{other['number']} brings the same commit to another branch, close one of them")
+
+
+def _change(pull: Mapping, files: Sequence[Mapping]) -> Change:
     if len(files) != pull["changed_files"]:
         raise ValueError(f"GitHub listed {len(files)} of {pull['changed_files']} changed files")
     return Change(
-        commit=commit,
+        commit=pull["head"]["sha"],
         files=tuple(file["filename"] for file in files),
         old_names=tuple(file["previous_filename"] for file in files if "previous_filename" in file),
     )
 
 
-def _comments(pull: Mapping, comments: Sequence[Mapping], owner: str) -> tuple[list[str], str | None]:
-    """Split the comments into the owner's own and the newest approval."""
-    trusted = [comment["body"] for comment in comments if _author(comment) == owner]
-    approved = None
-    if any(label["name"] == LABEL for label in pull["labels"]):
-        for comment in comments:
-            found = APPROVAL.fullmatch(comment["body"].strip().replace("\r\n", "\n"))
-            if found and _author(comment) == WORKFLOWS:
-                approved = found[1]
-    return trusted, approved
+def _reviews(comments: Sequence[Comment], owner: str) -> list[str]:
+    """Return the owner's comments. Anyone with write access can edit them."""
+    trusted = [comment for comment in comments if comment.author == owner]
+    if any(comment.edited and comment.editor != owner for comment in trusted):
+        raise ValueError("a comment by the owner was edited by somebody else, the owner must save it again")
+    return [comment.body for comment in trusted]
 
 
-def _author(comment: Mapping) -> str | None:
-    # A deleted account leaves a comment with no author.
-    return comment["user"]["login"] if comment["user"] else None
+def _approved(
+    pull: Mapping, comments: Sequence[Comment], events: Sequence[Mapping], owner: str
+) -> str | None:
+    """Return the commit the owner approved, if the owner set the label that is on now."""
+    changes = [event for event in events if event.get("label", {}).get("name") == LABEL]
+    if not changes or all(label["name"] != LABEL for label in pull["labels"]):
+        return None
+    last = changes[-1]
+    if last["event"] != "labeled" or not last["actor"] or last["actor"]["login"] != owner:
+        return None
+    # A note from before this label belongs to an approval that has ended.
+    notes = [
+        found[1]
+        for comment in comments
+        if comment.author == WORKFLOWS and not comment.edited and comment.created_at >= last["created_at"]
+        if (found := APPROVAL.fullmatch(comment.body.strip().replace("\r\n", "\n")))
+    ]
+    return notes[-1] if notes else None
 
 
 def main() -> int:

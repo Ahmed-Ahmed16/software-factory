@@ -43,11 +43,11 @@ It sets one status on each pull request, `factory/gate`, and its text says what 
 
 * It reads `factory.toml` from the main branch, so a pull request can not loosen its own rules.
 * It never downloads or runs the pull request's code.
-* It counts only reviews posted by the account that owns the repo.
+* It counts only reviews posted by the account that owns the repo. If somebody else edits one, the gate stops.
 * The owner approves by adding the `owner-approved` label. The gate notes the commit in a comment. A new commit removes the label.
 * If anything goes wrong while it checks, the status is an error and the merge stays blocked.
 
-**Limits:** it works for repos owned by a person, not by an organization. It catches skipped steps, not faked ones: an agent that uses the owner's account can also post a review or add the label.
+**Limits:** it works for repos owned by a person, not by an organization. It catches skipped steps, not faked ones: an agent that uses the owner's account can also post a review or add the label. Somebody with write access can delete a review comment, so give write access only to people you trust.
 
 ## Rule for this repo
 
