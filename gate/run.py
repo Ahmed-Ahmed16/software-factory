@@ -35,11 +35,14 @@ def run(event_name: str, event: Mapping, github: GitHub, owner: str, link: str) 
         if event_name == "pull_request_target":
             _follow_approval(event, number, github, owner)
         decision = _decide(number, commit, github, owner)
+        github.set_status(commit, "success" if decision.ready else "failure", decision.message, link)
+        # Runs of two pull requests can overlap. Looking again after the write
+        # means that the one to finish last always sees both.
+        _only_one(number, commit, github)
     except (OSError, ValueError, KeyError) as error:
         github.set_status(commit, "error", f"The gate failed: {error}", link)
         print(f"The gate failed: {error!r}", file=sys.stderr)
         return False
-    github.set_status(commit, "success" if decision.ready else "failure", decision.message, link)
     print(decision.message)
     return True
 
@@ -71,26 +74,25 @@ def _decide(number: int, commit: str, github: GitHub, owner: str) -> Decision:
     files = github.files(number)
     comments = github.comments(number)
     events = github.events(number)
-    sharing = github.pull_requests_with(commit)
     # Read last, so a commit that arrived in the meantime is noticed.
     pull = github.pull_request(number)
     if pull["head"]["sha"] != commit:
         raise ValueError("a new commit arrived during the check")
-    _only_one(pull, sharing)
+    _only_one(number, commit, github)
     return decide(
         _change(pull, files), rules, _reviews(comments, owner), _approved(pull, comments, events, owner)
     )
 
 
-def _only_one(pull: Mapping, sharing: Sequence[Mapping]) -> None:
+def _only_one(number: int, commit: str, github: GitHub) -> None:
     """Refuse a commit that another open pull request also has.
 
     GitHub keeps one status for each commit. A clean pull request would turn
     the other one green too, whatever was reported there.
     """
-    for other in sharing:
-        same_commit = other["head"]["sha"] == pull["head"]["sha"]
-        if same_commit and other["state"] == "open" and other["number"] != pull["number"]:
+    for other in github.pull_requests_with(commit):
+        same_commit = other["head"]["sha"] == commit
+        if same_commit and other["state"] == "open" and other["number"] != number:
             raise ValueError(f"#{other['number']} has the same commit. Close one, then comment on the other")
 
 

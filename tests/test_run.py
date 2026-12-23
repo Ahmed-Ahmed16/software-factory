@@ -25,7 +25,7 @@ class FakeGitHub:
         self.comment_list = []
         for who, text in comments:
             self.add_comment(who, text)
-        self.pull = {"number": 7, "state": "open", "changed_files": len(self.file_list), "head": {"sha": A}, **pull}
+        self.pull = {"state": "open", "changed_files": len(self.file_list), "head": {"sha": A}, **pull}
         self.same_commit = [self.neighbour(number=7)]
         self.settings = GOOD
         self.statuses = []
@@ -245,6 +245,22 @@ class Run(unittest.TestCase):
                 fake.same_commit.append(fake.neighbour(number=8, base=base))
                 self.assertFalse(self.go(fake))
                 self.assertIn("#8", fake.statuses[-1][1]["description"])
+                self.assertNotIn("success", [s["state"] for _, s in fake.statuses])
+
+    def test_a_second_pull_request_opened_during_the_check_blocks(self):
+        fake = FakeGitHub(comments=[(OWNER, record())])
+
+        def send(method, path, body=None, raw=False):
+            # The run of the second one has finished. This one now writes last.
+            if path.startswith("statuses/") and body["state"] == "success":
+                fake.same_commit.append(fake.neighbour(number=8))
+            return fake.send(method, path, body, raw)
+
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            github = GitHub("token", "owner/project", send)
+            self.assertFalse(run("pull_request_target", pull_event(), github, OWNER, "link"))
+        self.assertEqual(fake.statuses[-1][1]["state"], "error")
+        self.assertIn("#8", fake.statuses[-1][1]["description"])
 
     def test_other_pull_requests_that_do_not_matter(self):
         fake = FakeGitHub(comments=[(OWNER, record())])
