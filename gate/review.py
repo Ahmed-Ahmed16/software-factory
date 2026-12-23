@@ -1,4 +1,4 @@
-"""Read the review record that a reviewer leaves on a pull request.
+"""Read and write the review record that a reviewer leaves on a pull request.
 
 The format is described in templates/review-record.md.
 """
@@ -10,8 +10,8 @@ from dataclasses import dataclass
 FIRST_KEY = "factory-review"
 KEYS = {FIRST_KEY, "commit", "kind", "p0", "p1", "risky", "reason"}
 KINDS = {"fresh", "debate", "fallback"}
-# The words themselves, wherever they stand, with any dash and any markup.
-MENTION = re.compile(r"factory[\W_]*[-\u2010-\u2015\u2212][\W_]*review", re.IGNORECASE)
+# The two words wherever they stand, with nothing but signs or spaces between.
+MENTION = re.compile(r"factory[\W_]*review", re.IGNORECASE)
 
 
 class ReviewError(ValueError):
@@ -89,6 +89,25 @@ def parse(comment: str) -> Review | None:
         risky=risky,
         reason=found["reason"],
     )
+
+
+def write(review: Review, findings: str = "") -> str:
+    """Return the comment to post, or raise ReviewError if the gate would refuse it."""
+    text = f"""```text
+{FIRST_KEY}: 1
+commit: {review.commit}
+kind: {review.kind}
+p0: {review.p0}
+p1: {review.p1}
+risky: {"yes" if review.risky else "no"}
+reason: {review.reason}
+```
+"""
+    if findings:
+        text += f"\n{findings}\n"
+    if parse(text) != review:
+        raise ReviewError("the reason must be one line, with no space around it")
+    return text
 
 
 def _count(value: str, key: str) -> int:

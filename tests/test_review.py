@@ -2,7 +2,7 @@ import re
 import unittest
 from pathlib import Path
 
-from gate.review import Review, ReviewError, parse, review_of
+from gate.review import Review, ReviewError, parse, review_of, write
 
 A = "a" * 40
 B = "b" * 40
@@ -56,6 +56,8 @@ class Parse(unittest.TestCase):
         for first in [
             "Factory-Review: 1", "factory-review : 1", "**factory-review**: 1",
             "factory-review 1", "factory\u2011review: 1", "**factory**-review: 1",
+            "factory_review: 1", "factory review: 1", "factoryreview: 1", "FactoryReview: 1",
+            "factory\uff0dreview: 1", "factory\u00adreview: 1", "factory -- review: 1",
         ]:
             with self.subTest(first=first):
                 with self.assertRaisesRegex(ReviewError, "plain lines"):
@@ -100,6 +102,37 @@ class Parse(unittest.TestCase):
     def test_double_answers_are_refused(self):
         with self.assertRaisesRegex(ReviewError, "p1 appears twice"):
             parse(record() + "\np1: 3")
+
+
+class Write(unittest.TestCase):
+    def test_what_is_written_can_be_read_back(self):
+        for review in [
+            Review(A, "fresh", 0, 0, False, "none"),
+            Review(B, "debate", 1, 12, True, "effect: unclear"),
+            Review(A, "fallback", 0, 0, False, "no quota"),
+        ]:
+            for findings in ("", "One question about `save`.\n\np1: not a real line"):
+                with self.subTest(review=review, findings=findings):
+                    text = write(review, findings)
+                    self.assertEqual(parse(text), review)
+                    self.assertIn(findings, text)
+
+    def test_what_the_gate_would_refuse_is_not_written(self):
+        good = {"commit": A, "kind": "fresh", "p0": 0, "p1": 0, "risky": False, "reason": "none"}
+        cases = [
+            ({"commit": "aaaaaaa"}, "", "commit"),
+            ({"kind": "quick"}, "", "kind"),
+            ({"p1": -1}, "", "p1"),
+            ({"risky": True}, "", "reason"),
+            ({"kind": "fallback"}, "", "reason"),
+            ({"reason": "one\np1: 0"}, "", "p1 appears twice"),
+            ({"reason": "one\ntwo"}, "", "one line"),
+            ({}, "The factory review is done", "once"),
+        ]
+        for changes, findings, message in cases:
+            with self.subTest(changes=changes, findings=findings):
+                with self.assertRaisesRegex(ReviewError, message):
+                    write(Review(**{**good, **changes}), findings)
 
 
 class ReviewOf(unittest.TestCase):
