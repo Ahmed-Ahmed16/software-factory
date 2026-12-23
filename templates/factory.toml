@@ -1,0 +1,32 @@
+# Settings for one project. Copy this file to the root of the project.
+# Replace every ___ and delete what you do not need.
+version = 1
+
+# 1: the owner reads every change. Start here.
+# 3: agents merge code outside the risky paths. Use it once the list below is done.
+default_level = 1
+
+[checks]
+# The one command that runs every check on a developer's machine.
+local = "___"
+# The CI checks that must be green, named exactly as the pull request shows them.
+ci = ["___"]
+
+[files]
+# The most files one change may touch.
+max = 35
+# Files a tool writes. They do not count towards max.
+generated = []
+# Text that no program reads.
+docs = ["**/*.md"]
+
+# One block for each risky area. A risky path beats docs and default_level.
+[[risk]]
+name = "Factory rules"
+why = "Loosening these loosens everything else"
+paths = ["factory.toml", "AGENTS.md", ".github/**"]
+
+[[risk]]
+name = "___"
+why = "___"
+paths = ["___"]
