@@ -37,7 +37,7 @@ It does not know the language, the framework or the database. A new stack needs 
 9. Watch the gate on a few pull requests. Until the next step it only reports, and blocks nothing.
 10. Protect the main branch: changes only through pull requests, and both the CI checks and `factory/gate` must be green.
 
-After you add a risky path, comment on each open pull request. The gate reads the rules when something happens on a pull request, so one that is already green stays green until then.
+After you make `factory.toml` stricter in any way, such as a new risky path, fewer docs paths or a lower file cap, comment on each open pull request. The gate reads the rules when something happens on a pull request, so one that is already green stays green until then.
 
 ## How the gate works
 
