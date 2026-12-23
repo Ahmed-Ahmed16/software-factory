@@ -47,7 +47,7 @@ class Load(unittest.TestCase):
         template = (ROOT / "templates/factory.toml").read_text(encoding="utf-8")
         with self.assertRaisesRegex(SettingsError, "___"):
             load(template)
-        load(template.replace("___", "filled in"))
+        load(template.replace('"___"', '"filled in"'))
 
     def test_mistakes_are_named(self):
         cases = [
@@ -66,6 +66,8 @@ class Load(unittest.TestCase):
             ('paths = ["db/**"]', 'path = ["db/**"]', "risk block 1"),
             ("[checks]", 'surprise = "x"\n[checks]', "surprise"),
             ("[checks]", "[checks", "TOML"),
+            ('why = "Hard to undo"', 'why = "Because ___"', "___"),
+            ('ci = ["check"]', 'ci = ["check", "___"]', "___"),
         ]
         for old, new, message in cases:
             with self.subTest(new=new):

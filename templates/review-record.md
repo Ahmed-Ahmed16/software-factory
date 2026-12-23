@@ -21,4 +21,6 @@ reason: ___
 | `risky` | `yes` if the owner should decide, whatever the paths say. Otherwise `no` |
 | `reason` | Needed when `risky` is `yes` or `kind` is `fallback`. Otherwise `none` |
 
+Write the record as plain lines, and write `factory-review` nowhere else in the comment. If the gate can not read a record, it waits. It never falls back to an older one.
+
 After a new commit, the record no longer counts. Review again and post a new one.
