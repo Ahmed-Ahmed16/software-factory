@@ -10,8 +10,8 @@ from dataclasses import dataclass
 FIRST_KEY = "factory-review"
 KEYS = {FIRST_KEY, "commit", "kind", "p0", "p1", "risky", "reason"}
 KINDS = {"fresh", "debate", "fallback"}
-# A line that opens a record in any shape: quoted, in a list, bold and so on.
-LOOKS_LIKE_A_RECORD = re.compile(rf"[\W_]*{FIRST_KEY}[\W_]*:", re.IGNORECASE)
+# The words themselves, wherever they stand, with any dash and any markup.
+MENTION = re.compile(r"factory[\W_]*[-\u2010-\u2015\u2212][\W_]*review", re.IGNORECASE)
 
 
 class ReviewError(ValueError):
@@ -42,18 +42,20 @@ def review_of(commit: str, comments: Sequence[str]) -> Review | None:
 
 
 def parse(comment: str) -> Review | None:
-    """Read the record in one comment, or return None when it has none.
+    """Read the record in one comment, or return None when it mentions none.
 
-    Something that looks like a record but can not be read is an error.
-    Skipping it could leave an older, cleaner review in force.
+    A comment that mentions a record must hold exactly one that can be read.
+    Skipping anything else could leave an older, cleaner review in force. There
+    is no list of allowed shapes here, because a list always misses one.
     """
-    lines = [line.strip() for line in comment.splitlines()]
-    starts = [n for n, line in enumerate(lines) if LOOKS_LIKE_A_RECORD.match(line)]
-    if not starts:
+    mentions = len(MENTION.findall(comment))
+    if mentions == 0:
         return None
-    if len(starts) > 1:
-        raise ReviewError("one comment holds two review records")
-    if not lines[starts[0]].startswith(f"{FIRST_KEY}:"):
+    if mentions > 1:
+        raise ReviewError(f"write {FIRST_KEY} only once in a comment")
+    lines = [line.strip() for line in comment.splitlines()]
+    starts = [n for n, line in enumerate(lines) if line.startswith(f"{FIRST_KEY}:")]
+    if not starts:
         raise ReviewError("write the record as plain lines, as in the template")
 
     found: dict[str, str] = {}

@@ -33,7 +33,7 @@ class Parse(unittest.TestCase):
             self.assertEqual(parse(text), Review(A, "fresh", 0, 0, False, "none"))
 
     def test_other_comments_are_not_records(self):
-        for text in ["", "Looks good", "The factory-review: 1 format", "factory-review is missing"]:
+        for text in ["", "Looks good", "The factory needs a review", "commit: abc"]:
             with self.subTest(text=text):
                 self.assertIsNone(parse(text))
 
@@ -43,16 +43,29 @@ class Parse(unittest.TestCase):
                 text = "\n".join(indent + line for line in record(p1="1").splitlines())
                 self.assertEqual(parse(text), Review(A, "fresh", 0, 1, False, "none"))
 
-    def test_a_record_in_another_shape_is_refused_not_skipped(self):
-        for before, after in [("> ", ""), ("- ", ""), ("**", "**"), ("`", "`"), ("| ", " |"), ("\u200b", "")]:
-            with self.subTest(before=before):
-                text = "\n".join(before + line + after for line in record(p1="1").splitlines())
+    def test_a_record_in_any_other_shape_is_refused_not_skipped(self):
+        shapes = [
+            "> {}", "- {}", "1. {}", "12) {}", "a. {}", "# {}", "- [ ] {}", "**{}**", "`{}`",
+            "| {} |", "<!-- {} -->", "<b>{}</b>", "Record: {}", "\u200b{}",
+        ]
+        for shape in shapes:
+            with self.subTest(shape=shape):
+                text = "\n".join(shape.format(line) for line in record(p1="1").splitlines())
                 with self.assertRaisesRegex(ReviewError, "plain lines"):
                     parse(text)
-        for first in ("Factory-Review: 1", "factory-review : 1", "**factory-review**: 1"):
+        for first in [
+            "Factory-Review: 1", "factory-review : 1", "**factory-review**: 1",
+            "factory-review 1", "factory\u2011review: 1", "**factory**-review: 1",
+        ]:
             with self.subTest(first=first):
                 with self.assertRaisesRegex(ReviewError, "plain lines"):
                     parse(record().replace("factory-review: 1", first))
+
+    def test_a_second_mention_is_refused_in_any_shape(self):
+        for second in (record(p1="3"), "1. " + record(p1="3"), "See the factory-review format"):
+            with self.subTest(second=second):
+                with self.assertRaisesRegex(ReviewError, "once"):
+                    parse(record() + "\n\n" + second)
 
     def test_the_template_has_the_right_lines_and_must_be_filled_in(self):
         template = Path(__file__).parent.parent / "templates/review-record.md"
@@ -87,8 +100,6 @@ class Parse(unittest.TestCase):
     def test_double_answers_are_refused(self):
         with self.assertRaisesRegex(ReviewError, "p1 appears twice"):
             parse(record() + "\np1: 3")
-        with self.assertRaisesRegex(ReviewError, "two review records"):
-            parse(record() + "\n\n" + record(p1="3"))
 
 
 class ReviewOf(unittest.TestCase):

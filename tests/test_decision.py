@@ -52,7 +52,7 @@ class Decide(unittest.TestCase):
 
     def test_a_newer_review_is_never_skipped_because_of_its_shape(self):
         newest = record(p1="1")
-        for before in ("    ", "> ", "- "):
+        for before in ("    ", "> ", "- ", "1. "):
             with self.subTest(before=before):
                 shaped = "\n".join(before + line for line in newest.splitlines())
                 self.assertFalse(outcome(CODE, [record(), shaped]).ready)
