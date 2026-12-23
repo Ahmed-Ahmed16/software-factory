@@ -1,0 +1,32 @@
+# Example: a TypeScript web shop with a Python service behind it.
+version = 1
+default_level = 3
+
+[checks]
+local = "npm run check && python -m pytest"
+ci = ["web", "service"]
+
+[files]
+max = 35
+generated = ["package-lock.json", "web/src/api/generated/**"]
+docs = ["**/*.md"]
+
+[[risk]]
+name = "Money"
+why = "A wrong price or a double charge costs a customer money"
+paths = ["service/billing/**", "web/src/checkout/**"]
+
+[[risk]]
+name = "Sign in"
+why = "A mistake can open someone else's account"
+paths = ["service/auth/**"]
+
+[[risk]]
+name = "Database"
+why = "A migration changes live data and can not always be undone"
+paths = ["service/migrations/**"]
+
+[[risk]]
+name = "Factory rules"
+why = "Loosening these loosens everything else"
+paths = ["factory.toml", "AGENTS.md", ".github/**"]

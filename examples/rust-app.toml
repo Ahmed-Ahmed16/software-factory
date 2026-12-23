@@ -1,0 +1,27 @@
+# Example: a Rust app with a Postgres database.
+version = 1
+default_level = 3
+
+[checks]
+local = "cargo xtask gates"
+ci = ["check"]
+
+[files]
+max = 35
+generated = ["app/icons/**"]
+docs = ["README.md", "docs/**/*.md"]
+
+[[risk]]
+name = "Database"
+why = "A migration changes live data and can not always be undone"
+paths = ["migrations/**"]
+
+[[risk]]
+name = "Scores"
+why = "People rely on these numbers"
+paths = ["crates/core/**"]
+
+[[risk]]
+name = "Factory rules"
+why = "Loosening these loosens everything else"
+paths = ["factory.toml", "AGENTS.md", ".github/**"]
