@@ -2,7 +2,7 @@ import re
 import unittest
 from pathlib import Path
 
-from gate.review import Review, ReviewError, parse, review_of
+from gate.review import Review, ReviewError, parse, reviews_of, write
 
 A = "a" * 40
 B = "b" * 40
@@ -56,6 +56,8 @@ class Parse(unittest.TestCase):
         for first in [
             "Factory-Review: 1", "factory-review : 1", "**factory-review**: 1",
             "factory-review 1", "factory\u2011review: 1", "**factory**-review: 1",
+            "factory_review: 1", "factory review: 1", "factoryreview: 1", "FactoryReview: 1",
+            "factory\uff0dreview: 1", "factory\u00adreview: 1", "factory -- review: 1",
         ]:
             with self.subTest(first=first):
                 with self.assertRaisesRegex(ReviewError, "plain lines"):
@@ -102,21 +104,57 @@ class Parse(unittest.TestCase):
             parse(record() + "\np1: 3")
 
 
-class ReviewOf(unittest.TestCase):
-    def test_the_newest_record_for_the_commit_counts(self):
-        comments = [record(p1="1"), "thanks", record(p1="0"), record(commit=B, p1="5")]
-        self.assertEqual(review_of(A, comments).p1, 0)
-        self.assertEqual(review_of(A, comments[:2]).p1, 1)
+class Write(unittest.TestCase):
+    def test_what_is_written_can_be_read_back(self):
+        for review in [
+            Review(A, "fresh", 0, 0, False, "none"),
+            Review(B, "debate", 1, 12, True, "effect: unclear"),
+            Review(A, "fallback", 0, 0, False, "no quota"),
+        ]:
+            for findings in ("", "One question about `save`.\n\np1: not a real line"):
+                with self.subTest(review=review, findings=findings):
+                    text = write(review, findings)
+                    self.assertEqual(parse(text), review)
+                    self.assertIn(findings, text)
+
+    def test_what_the_gate_would_refuse_is_not_written(self):
+        good = {"commit": A, "kind": "fresh", "p0": 0, "p1": 0, "risky": False, "reason": "none"}
+        cases = [
+            ({"commit": "aaaaaaa"}, "", "commit"),
+            ({"kind": "quick"}, "", "kind"),
+            ({"p1": -1}, "", "p1"),
+            ({"risky": True}, "", "reason"),
+            ({"kind": "fallback"}, "", "reason"),
+            ({"reason": "one\np1: 0"}, "", "p1 appears twice"),
+            ({"reason": "one\ntwo"}, "", "one line"),
+            ({}, "The factory review is done", "once"),
+        ]
+        for changes, findings, message in cases:
+            with self.subTest(changes=changes, findings=findings):
+                with self.assertRaisesRegex(ReviewError, message):
+                    write(Review(**{**good, **changes}), findings)
+
+
+class ReviewsOf(unittest.TestCase):
+    def test_every_record_for_the_commit_counts(self):
+        comments = [record(p1="1"), "thanks", record(), record(commit=B, p1="5")]
+        self.assertEqual(sorted(review.p1 for review in reviews_of(A, comments)), [0, 1])
 
     def test_a_record_for_another_commit_does_not_count(self):
-        self.assertIsNone(review_of(A, [record(commit=B)]))
-        self.assertIsNone(review_of(A, []))
+        self.assertEqual(reviews_of(A, [record(commit=B)]), [])
+        self.assertEqual(reviews_of(A, []), [])
 
-    def test_only_a_newer_broken_record_blocks(self):
-        broken = record(kind="quick")
-        self.assertIsNotNone(review_of(A, [broken, record()]))
-        with self.assertRaises(ReviewError):
-            review_of(A, [record(), broken])
+    def test_a_record_that_can_not_be_read_always_blocks(self):
+        unreadable = [
+            record(kind="quick"),
+            record(p1="1") + "\n\nThe factory review covered this change.",
+            "The factory review is done",
+        ]
+        for text in unreadable:
+            for comments in ([text], [text, record()], [record(), text], [record(p1="1"), text, record()]):
+                with self.subTest(text=text[-30:], comments=len(comments)):
+                    with self.assertRaises(ReviewError):
+                        reviews_of(A, comments)
 
 
 if __name__ == "__main__":

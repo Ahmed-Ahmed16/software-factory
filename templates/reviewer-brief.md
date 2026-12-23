@@ -35,4 +35,4 @@ Give the file and line, the exact steps or input, what goes wrong, and the small
 
 ## 5. What to leave behind
 
-Post a [review record](review-record.md) on the pull request. Say what you ran and what you only read.
+Post a [review record](review-record.md) on the pull request with `gate/record.py`. Say what you ran and what you only read.

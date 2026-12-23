@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from gate.level import Level, level_for
 from gate.paths import matches_any
-from gate.review import ReviewError, review_of
+from gate.review import ReviewError, reviews_of
 from gate.settings import Settings
 
 
@@ -31,8 +31,8 @@ def decide(
 ) -> Decision:
     """Say whether the change may merge, or name the first thing it lacks.
 
-    `trusted_comments` run from old to new and hold only comments by people
-    whose reviews count. `approved_commit` is the commit the owner approved.
+    `trusted_comments` holds only comments by people whose reviews count.
+    `approved_commit` is the commit the owner approved.
     """
     level = level_for(change.files + change.old_names, settings)
     if level is Level.DOCS:
@@ -49,17 +49,19 @@ def decide(
         return _wait("Level 1: waiting for the owner to read the code")
 
     try:
-        review = review_of(change.commit, trusted_comments)
+        reviews = reviews_of(change.commit, trusted_comments)
     except ReviewError as error:
-        return _wait(f"Review record: {error}")
-    if review is None:
+        return _wait(f"Unreadable review record. Correct the comment: {error}")
+    if not reviews:
         return _wait("No review record for the newest commit")
-    if review.p0 or review.p1:
-        return _wait(f"The review lists {review.p0} open P0 and {review.p1} open P1")
+    p0 = max(review.p0 for review in reviews)
+    p1 = max(review.p1 for review in reviews)
+    if p0 or p1:
+        return _wait(f"A review lists open P0 or P1 problems (P0: {p0}, P1: {p1})")
 
-    if level is Level.AGENTS_MERGE and not review.risky:
+    if level is Level.AGENTS_MERGE and not any(review.risky for review in reviews):
         return Decision(True, "Level 3: reviewed")
-    if review.kind == "fresh":
+    if all(review.kind == "fresh" for review in reviews):
         return _wait("Level 2: needs a debate review")
     if not approved:
         return _wait("Level 2: waiting for the owner's approval")
