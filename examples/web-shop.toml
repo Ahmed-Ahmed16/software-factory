@@ -30,3 +30,4 @@ paths = ["service/migrations/**"]
 name = "Factory rules"
 why = "Loosening these loosens everything else"
 paths = ["factory.toml", "AGENTS.md", ".github/**"]
+# Trial line, never merged.
