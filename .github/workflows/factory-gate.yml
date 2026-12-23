@@ -27,4 +27,4 @@ jobs:
       pull-requests: write
       statuses: write
     steps:
-      - uses: Ahmed-Ahmed16/software-factory@6932b2684079efb461e328293d3fd5f834bff419
+      - uses: Ahmed-Ahmed16/software-factory@715b67ce93f14c5f171de3505ba837aef1d94e82
