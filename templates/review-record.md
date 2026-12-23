@@ -23,6 +23,8 @@ reason: ___
 | `risky` | `yes` if the owner should decide, whatever the paths say. Otherwise `no` |
 | `reason` | Needed when `risky` is `yes` or `kind` is `fallback`. Otherwise `none` |
 
-If you write it by hand, use plain lines. Put the words "factory" and "review" side by side nowhere else in the comment, in any spelling. If the gate can not read a record, it waits. It never falls back to an older one.
+If you write it by hand, use plain lines. Put the words "factory" and "review" side by side nowhere else in the comment, in any spelling. If the gate can not read a record, it waits until a readable one follows.
 
-After a new commit, the record no longer counts. Review again and post a new one.
+Every record for the newest commit counts. A clean one does not cancel a P0, a P1 or a doubt that another one reports. To clear those, fix the problem in a new commit. If the report was wrong, correct that comment itself, so the change shows in its history.
+
+After a new commit, older records no longer count. Review again and post a new one.

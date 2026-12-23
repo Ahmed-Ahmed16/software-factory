@@ -8,6 +8,7 @@ It prints the comment. Add --post with the pull request's link to post it too.
 """
 
 import argparse
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
@@ -15,14 +16,17 @@ from pathlib import Path
 
 from gate.review import KINDS, Review, ReviewError, write
 
+PULL_REQUEST = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/[0-9]+", re.ASCII)
+
+
+def comment_command(link: str) -> list[str]:
+    """Build the command that posts a comment. Nothing after `--` is an option."""
+    return ["gh", "pr", "comment", "--body-file", "-", "--", link]
+
 
 def post_comment(link: str, text: str) -> None:
     """Post the text on the pull request, using the GitHub command line tool."""
-    subprocess.run(
-        ["gh", "pr", "comment", link, "--body-file", "-"],
-        input=text.encode("utf-8"),
-        check=True,
-    )
+    subprocess.run(comment_command(link), input=text.encode("utf-8"), check=True)
 
 
 def main(
@@ -41,16 +45,28 @@ def main(
     chosen = parser.parse_args(arguments)
 
     review = Review(chosen.commit, chosen.kind, chosen.p0, chosen.p1, chosen.risky, chosen.reason)
+    if chosen.post is not None and not PULL_REQUEST.fullmatch(chosen.post):
+        return _failed("--post needs the full link of a GitHub pull request")
     try:
         findings = Path(chosen.findings).read_text(encoding="utf-8") if chosen.findings else ""
         text = write(review, findings)
-        if chosen.post:
+    except (ReviewError, OSError, UnicodeDecodeError) as error:
+        return _failed(f"No record written: {error}")
+    if chosen.post is not None:
+        try:
             post(chosen.post, text)
-    except (ReviewError, OSError, UnicodeDecodeError, subprocess.CalledProcessError) as error:
-        print(f"No record written: {error}", file=sys.stderr)
-        return 1
+        except (OSError, subprocess.CalledProcessError) as error:
+            return _failed(
+                "GitHub did not confirm the comment, but it may be there. "
+                f"Look at the pull request before you try again: {error}"
+            )
     print(text, end="")
     return 0
+
+
+def _failed(message: str) -> int:
+    print(message, file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":

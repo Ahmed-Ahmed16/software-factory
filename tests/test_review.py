@@ -2,7 +2,7 @@ import re
 import unittest
 from pathlib import Path
 
-from gate.review import Review, ReviewError, parse, review_of, write
+from gate.review import Review, ReviewError, parse, reviews_of, write
 
 A = "a" * 40
 B = "b" * 40
@@ -135,21 +135,26 @@ class Write(unittest.TestCase):
                     write(Review(**{**good, **changes}), findings)
 
 
-class ReviewOf(unittest.TestCase):
-    def test_the_newest_record_for_the_commit_counts(self):
-        comments = [record(p1="1"), "thanks", record(p1="0"), record(commit=B, p1="5")]
-        self.assertEqual(review_of(A, comments).p1, 0)
-        self.assertEqual(review_of(A, comments[:2]).p1, 1)
+class ReviewsOf(unittest.TestCase):
+    def test_every_record_for_the_commit_counts(self):
+        comments = [record(p1="1"), "thanks", record(), record(commit=B, p1="5")]
+        self.assertEqual(sorted(review.p1 for review in reviews_of(A, comments)), [0, 1])
 
     def test_a_record_for_another_commit_does_not_count(self):
-        self.assertIsNone(review_of(A, [record(commit=B)]))
-        self.assertIsNone(review_of(A, []))
+        self.assertEqual(reviews_of(A, [record(commit=B)]), [])
+        self.assertEqual(reviews_of(A, []), [])
 
-    def test_only_a_newer_broken_record_blocks(self):
+    def test_a_broken_record_blocks_until_a_readable_one_follows(self):
         broken = record(kind="quick")
-        self.assertIsNotNone(review_of(A, [broken, record()]))
-        with self.assertRaises(ReviewError):
-            review_of(A, [record(), broken])
+        self.assertEqual(len(reviews_of(A, [broken, record()])), 1)
+        for comments in ([record(), broken], [broken], [broken, record(commit=B)]):
+            with self.subTest(comments=len(comments)):
+                with self.assertRaises(ReviewError):
+                    reviews_of(A, comments)
+
+    def test_a_broken_record_does_not_hide_older_ones(self):
+        comments = [record(p1="1"), record(kind="quick"), record()]
+        self.assertEqual(sorted(review.p1 for review in reviews_of(A, comments)), [0, 1])
 
 
 if __name__ == "__main__":

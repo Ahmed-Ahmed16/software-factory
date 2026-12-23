@@ -4,10 +4,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gate.record import main
+from gate.record import comment_command, main
 from gate.review import Review, parse
 from tests.test_review import A
 
+LINK = "https://github.com/someone/project/pull/1"
 GOOD = ["--commit", A, "--kind", "debate", "--p0", "0", "--p1", "1"]
 
 
@@ -40,10 +41,10 @@ class Record(unittest.TestCase):
     def test_it_posts_the_same_text(self):
         posted = []
         status, out, _ = self.run_main(
-            *GOOD, "--post", "https://example.test/pull/1", post=lambda *sent: posted.append(sent)
+            *GOOD, "--post", LINK, post=lambda *sent: posted.append(sent)
         )
         self.assertEqual(status, 0)
-        self.assertEqual(posted, [("https://example.test/pull/1", out)])
+        self.assertEqual(posted, [(LINK, out)])
 
     def test_a_mistake_is_explained_and_nothing_is_posted(self):
         for extra, message in [
@@ -52,7 +53,7 @@ class Record(unittest.TestCase):
             (["--findings", "no such file"], "no such file"),
         ]:
             with self.subTest(extra=extra):
-                status, out, errors = self.run_main(*GOOD, *extra, "--post", "x")
+                status, out, errors = self.run_main(*GOOD, *extra, "--post", LINK)
                 self.assertEqual((status, out), (1, ""))
                 self.assertIn(message, errors)
 
@@ -60,9 +61,21 @@ class Record(unittest.TestCase):
         def broken(link, text):
             raise OSError("no connection")
 
-        status, _, errors = self.run_main(*GOOD, "--post", "x", post=broken)
+        status, _, errors = self.run_main(*GOOD, "--post", LINK, post=broken)
         self.assertEqual(status, 1)
         self.assertIn("no connection", errors)
+        self.assertIn("Look at the pull request before you try again", errors)
+
+    def test_only_a_pull_request_link_is_accepted(self):
+        for link in ["--edit-last", "-R", "1", "main", "", LINK + "/files", LINK + "\n", LINK + " --web"]:
+            with self.subTest(link=link):
+                status, out, errors = self.run_main(*GOOD, f"--post={link}")
+                self.assertEqual((status, out), (1, ""))
+                self.assertIn("link", errors)
+
+    def test_the_link_can_not_be_read_as_an_option(self):
+        command = comment_command(LINK)
+        self.assertEqual(command[-2:], ["--", LINK])
 
 
 if __name__ == "__main__":

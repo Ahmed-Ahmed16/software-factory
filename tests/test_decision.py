@@ -50,6 +50,22 @@ class Decide(unittest.TestCase):
                     comments = [record(kind="debate", **problem)]
                     self.waits(outcome(files, comments, A), "open P0")
 
+    def test_a_clean_review_does_not_cancel_a_reported_problem(self):
+        for problem in ({"p0": "1"}, {"p1": "1"}):
+            reports = [record(**problem), record()]
+            for comments in (reports, reports[::-1]):
+                with self.subTest(problem=problem, first=comments[0]):
+                    self.waits(outcome(CODE, comments), "open P0")
+
+    def test_a_clean_review_does_not_cancel_a_doubt(self):
+        doubt = record(kind="debate", risky="yes", reason="effect is unclear")
+        for comments in ([doubt, record()], [record(), doubt]):
+            self.waits(outcome(CODE, comments), "owner's approval")
+
+    def test_one_debate_review_among_others_is_enough(self):
+        for comments in ([DEBATE, record()], [record(), DEBATE]):
+            self.ready(outcome(RISKY, comments, A), "Level 2")
+
     def test_a_newer_review_is_never_skipped_because_of_its_shape(self):
         newest = record(p1="1")
         for before in ("    ", "> ", "- ", "1. "):

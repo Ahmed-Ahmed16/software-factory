@@ -28,17 +28,24 @@ class Review:
     reason: str
 
 
-def review_of(commit: str, comments: Sequence[str]) -> Review | None:
-    """Return the newest record for this commit. Comments run from old to new.
+def reviews_of(commit: str, comments: Sequence[str]) -> list[Review]:
+    """Return every record for this commit. Comments run from old to new.
 
-    A broken record that is newer than the match is an error, because it may
-    have been meant to replace it.
+    All of them count, so a clean record posted later can not cancel a problem
+    that somebody reported. A record that can not be read is an error until a
+    readable one for this commit follows it.
     """
+    found: list[Review] = []
     for comment in reversed(comments):
-        review = parse(comment)
+        try:
+            review = parse(comment)
+        except ReviewError:
+            if not found:
+                raise
+            continue
         if review is not None and review.commit == commit:
-            return review
-    return None
+            found.append(review)
+    return found
 
 
 def parse(comment: str) -> Review | None:
