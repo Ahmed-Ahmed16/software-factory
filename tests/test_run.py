@@ -25,7 +25,7 @@ class FakeGitHub:
         self.comment_list = []
         for who, text in comments:
             self.add_comment(who, text)
-        self.pull = {"state": "open", "changed_files": len(self.file_list), "head": {"sha": A}, **pull}
+        self.pull = {"number": 7, "state": "open", "changed_files": len(self.file_list), "head": {"sha": A}, **pull}
         self.same_commit = [self.neighbour(number=7)]
         self.settings = GOOD
         self.statuses = []
@@ -238,19 +238,17 @@ class Run(unittest.TestCase):
         fake.add_comment(OWNER, record(), editor=OWNER)
         self.assertEqual(self.result(fake)[0], "success")
 
-    def test_two_targets_for_one_commit_block(self):
-        fake = FakeGitHub(comments=[(OWNER, record())])
-        fake.same_commit.append(fake.neighbour(number=8, base="release"))
-        self.assertFalse(self.go(fake))
-        self.assertIn("#8", fake.statuses[-1][1]["description"])
+    def test_a_second_open_pull_request_with_the_commit_blocks(self):
+        for base in ("trunk", "release"):
+            with self.subTest(base=base):
+                fake = FakeGitHub(comments=[(OWNER, record())])
+                fake.same_commit.append(fake.neighbour(number=8, base=base))
+                self.assertFalse(self.go(fake))
+                self.assertIn("#8", fake.statuses[-1][1]["description"])
 
     def test_other_pull_requests_that_do_not_matter(self):
         fake = FakeGitHub(comments=[(OWNER, record())])
-        fake.same_commit += [
-            fake.neighbour(number=8),
-            fake.neighbour(number=9, base="release", state="closed"),
-            fake.neighbour(number=10, base="release", head=B),
-        ]
+        fake.same_commit += [fake.neighbour(number=9, state="closed"), fake.neighbour(number=10, head=B)]
         self.assertEqual(self.result(fake)[0], "success")
 
     def test_the_old_result_goes_before_anything_can_fail(self):

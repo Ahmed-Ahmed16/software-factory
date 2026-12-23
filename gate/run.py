@@ -76,24 +76,22 @@ def _decide(number: int, commit: str, github: GitHub, owner: str) -> Decision:
     pull = github.pull_request(number)
     if pull["head"]["sha"] != commit:
         raise ValueError("a new commit arrived during the check")
-    _one_target(pull, sharing)
+    _only_one(pull, sharing)
     return decide(
         _change(pull, files), rules, _reviews(comments, owner), _approved(pull, comments, events, owner)
     )
 
 
-def _one_target(pull: Mapping, sharing: Sequence[Mapping]) -> None:
-    """Refuse a commit that is also on its way to another branch.
+def _only_one(pull: Mapping, sharing: Sequence[Mapping]) -> None:
+    """Refuse a commit that another open pull request also has.
 
-    GitHub keeps one status for each commit, so a green one would open both.
+    GitHub keeps one status for each commit. A clean pull request would turn
+    the other one green too, whatever was reported there.
     """
     for other in sharing:
-        if (
-            other["state"] == "open"
-            and other["head"]["sha"] == pull["head"]["sha"]
-            and other["base"]["ref"] != pull["base"]["ref"]
-        ):
-            raise ValueError(f"#{other['number']} brings the same commit to another branch, close one of them")
+        same_commit = other["head"]["sha"] == pull["head"]["sha"]
+        if same_commit and other["state"] == "open" and other["number"] != pull["number"]:
+            raise ValueError(f"#{other['number']} has the same commit. Close one, then comment on the other")
 
 
 def _change(pull: Mapping, files: Sequence[Mapping]) -> Change:
