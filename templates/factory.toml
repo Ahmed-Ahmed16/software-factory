@@ -20,7 +20,8 @@ generated = []
 # Text that no program reads.
 docs = ["**/*.md"]
 
-# One block for each risky area. A risky path beats docs and default_level.
+# One block for each risky area. A risky path beats docs and default_level = 3.
+# With default_level = 1 the owner reads every change, docs included.
 [[risk]]
 name = "Factory rules"
 why = "Loosening these loosens everything else"
