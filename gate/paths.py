@@ -30,3 +30,4 @@ def matches_any(path: str, patterns: Iterable[str]) -> bool:
     """Say whether the path fits at least one of the patterns."""
     return any(matches(path, pattern) for pattern in patterns)
 # Trial line, never merged.
+# Second trial line.
