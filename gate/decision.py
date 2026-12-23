@@ -31,8 +31,8 @@ def decide(
 ) -> Decision:
     """Say whether the change may merge, or name the first thing it lacks.
 
-    `trusted_comments` run from old to new and hold only comments by people
-    whose reviews count. `approved_commit` is the commit the owner approved.
+    `trusted_comments` holds only comments by people whose reviews count.
+    `approved_commit` is the commit the owner approved.
     """
     level = level_for(change.files + change.old_names, settings)
     if level is Level.DOCS:
@@ -51,7 +51,7 @@ def decide(
     try:
         reviews = reviews_of(change.commit, trusted_comments)
     except ReviewError as error:
-        return _wait(f"Review record: {error}")
+        return _wait(f"Unreadable review record. Correct the comment: {error}")
     if not reviews:
         return _wait("No review record for the newest commit")
     p0 = max(review.p0 for review in reviews)

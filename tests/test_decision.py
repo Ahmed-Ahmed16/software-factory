@@ -72,9 +72,10 @@ class Decide(unittest.TestCase):
             with self.subTest(before=before):
                 shaped = "\n".join(before + line for line in newest.splitlines())
                 self.assertFalse(outcome(CODE, [record(), shaped]).ready)
+                self.assertFalse(outcome(CODE, [shaped, record()]).ready)
 
     def test_a_broken_record_waits_and_says_why(self):
-        self.waits(outcome(CODE, [record(kind="quick")]), "kind must be")
+        self.waits(outcome(CODE, [record(kind="quick")]), "Correct the comment: kind must be")
 
     def test_risky_code_needs_a_debate_review_and_the_owner(self):
         self.waits(outcome(RISKY, [], A), "No review record")

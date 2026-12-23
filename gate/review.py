@@ -29,23 +29,14 @@ class Review:
 
 
 def reviews_of(commit: str, comments: Sequence[str]) -> list[Review]:
-    """Return every record for this commit. Comments run from old to new.
+    """Return every record for this commit.
 
-    All of them count, so a clean record posted later can not cancel a problem
-    that somebody reported. A record that can not be read is an error until a
-    readable one for this commit follows it.
+    All of them count, so a clean record can not cancel a problem that somebody
+    else reported. One that can not be read is always an error, whatever comes
+    after it: nobody can know what it reported.
     """
-    found: list[Review] = []
-    for comment in reversed(comments):
-        try:
-            review = parse(comment)
-        except ReviewError:
-            if not found:
-                raise
-            continue
-        if review is not None and review.commit == commit:
-            found.append(review)
-    return found
+    records = [parse(comment) for comment in comments]
+    return [record for record in records if record is not None and record.commit == commit]
 
 
 def parse(comment: str) -> Review | None:

@@ -144,17 +144,17 @@ class ReviewsOf(unittest.TestCase):
         self.assertEqual(reviews_of(A, [record(commit=B)]), [])
         self.assertEqual(reviews_of(A, []), [])
 
-    def test_a_broken_record_blocks_until_a_readable_one_follows(self):
-        broken = record(kind="quick")
-        self.assertEqual(len(reviews_of(A, [broken, record()])), 1)
-        for comments in ([record(), broken], [broken], [broken, record(commit=B)]):
-            with self.subTest(comments=len(comments)):
-                with self.assertRaises(ReviewError):
-                    reviews_of(A, comments)
-
-    def test_a_broken_record_does_not_hide_older_ones(self):
-        comments = [record(p1="1"), record(kind="quick"), record()]
-        self.assertEqual(sorted(review.p1 for review in reviews_of(A, comments)), [0, 1])
+    def test_a_record_that_can_not_be_read_always_blocks(self):
+        unreadable = [
+            record(kind="quick"),
+            record(p1="1") + "\n\nThe factory review covered this change.",
+            "The factory review is done",
+        ]
+        for text in unreadable:
+            for comments in ([text], [text, record()], [record(), text], [record(p1="1"), text, record()]):
+                with self.subTest(text=text[-30:], comments=len(comments)):
+                    with self.assertRaises(ReviewError):
+                        reviews_of(A, comments)
 
 
 if __name__ == "__main__":
