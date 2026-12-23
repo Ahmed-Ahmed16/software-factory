@@ -63,8 +63,8 @@ class GitHub:
         """Return what happened to the pull request, such as labels, from old to new."""
         return self._pages(f"issues/{number}/events")
 
-    def pull_requests_with(self, commit: str) -> list[dict]:
-        return self._pages(f"commits/{commit}/pulls")
+    def open_pull_requests(self) -> list[dict]:
+        return self._pages("pulls", state="open")
 
     def comments(self, number: int) -> list[Comment]:
         """Return the comments from old to new."""
@@ -106,11 +106,12 @@ class GitHub:
         body = {"state": state, "context": "factory/gate", "description": _short(message), "target_url": link}
         self._send("POST", f"statuses/{commit}", body)
 
-    def _pages(self, path: str) -> list[dict]:
+    def _pages(self, path: str, **query: str) -> list[dict]:
         found: list[dict] = []
         page = 1
         while True:
-            items = json.loads(self._send("GET", f"{path}?per_page={PAGE}&page={page}"))
+            asked = urllib.parse.urlencode({**query, "per_page": PAGE, "page": page})
+            items = json.loads(self._send("GET", f"{path}?{asked}"))
             found.extend(items)
             if len(items) < PAGE:
                 return found
