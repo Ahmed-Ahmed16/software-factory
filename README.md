@@ -4,7 +4,7 @@ The path a change takes from idea to `main`: who builds it, which checks run, wh
 
 The main idea: **a rule that matters gets a check that fails when the rule is skipped.**
 
-**Status:** the levels and templates are ready to use by hand. The merge gate that enforces them is the next step and is not built yet.
+**Status:** the levels, the templates and the merge gate are built. No other project uses the gate yet.
 
 ## The path
 
@@ -32,6 +32,22 @@ It does not know the language, the framework or the database. A new stack needs 
 4. Until the list is written, leave `default_level = 1`. The owner then reads every change.
 5. When the list is written, set `default_level = 3`. Risky paths still need the owner.
 6. Link to [LEVELS.md](LEVELS.md) from the file your agents read first, such as `AGENTS.md`.
+7. Copy [templates/factory-gate.yml](templates/factory-gate.yml) to `.github/workflows/`, and fill in the commit of this repo to use.
+8. Create a label named `owner-approved`.
+9. Watch the gate on a few pull requests. Until the next step it only reports, and blocks nothing.
+10. Protect the main branch: changes only through pull requests, and both the CI checks and `factory/gate` must be green.
+
+## How the gate works
+
+It sets one status on each pull request, `factory/gate`, and its text says what is missing.
+
+* It reads `factory.toml` from the main branch, so a pull request can not loosen its own rules.
+* It never downloads or runs the pull request's code.
+* It counts only reviews posted by the account that owns the repo.
+* The owner approves by adding the `owner-approved` label. The gate notes the commit in a comment. A new commit removes the label.
+* If anything goes wrong while it checks, the status is an error and the merge stays blocked.
+
+**Limits:** it works for repos owned by a person, not by an organization. It catches skipped steps, not faked ones: an agent that uses the owner's account can also post a review or add the label.
 
 ## Rule for this repo
 
