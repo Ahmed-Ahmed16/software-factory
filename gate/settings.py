@@ -25,8 +25,6 @@ class Settings:
 
 def load(text: str) -> Settings:
     """Turn the text of factory.toml into settings, or raise SettingsError."""
-    if "___" in text:
-        raise SettingsError("factory.toml still has a ___ to fill in")
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
@@ -81,6 +79,8 @@ def _keys(table: dict, where: str, expected: set[str]) -> None:
 def _text(value: object, where: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise SettingsError(f"{where} must be text")
+    if "___" in value:
+        raise SettingsError(f"{where} still has a ___ to fill in")
     return value
 
 
