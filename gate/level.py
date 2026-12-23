@@ -18,4 +18,17 @@ class Level(IntEnum):
 
 def level_for(changed: Sequence[str], settings: Settings) -> Level:
     """Return the strictest level that any changed file needs."""
-    raise NotImplementedError("the owner writes this one")
+    if not changed:
+        raise ValueError("no changed files, so there is no level to give")
+    if settings.default_level == Level.READ_CODE:
+        return Level.READ_CODE
+    return min(_level_of(path, settings) for path in changed)
+
+
+def _level_of(path: str, settings: Settings) -> Level:
+    # Risky comes first: a rules file can be plain text and still be risky.
+    if matches_any(path, settings.risky):
+        return Level.APPROVE
+    if matches_any(path, settings.docs):
+        return Level.DOCS
+    return Level.AGENTS_MERGE
