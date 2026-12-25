@@ -61,7 +61,7 @@ def decide(
 
     if level is Level.AGENTS_MERGE and not any(review.risky for review in reviews):
         return Decision(True, "Level 3: reviewed")
-    if all(review.kind == "fresh" for review in reviews):
+    if settings.risky_review == "debate" and all(review.kind == "fresh" for review in reviews):
         return _wait("Level 2: needs a debate review")
     if not approved:
         return _wait("Level 2: waiting for the owner's approval")

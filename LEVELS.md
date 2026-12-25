@@ -7,12 +7,14 @@ When a change touches several areas, the strictest level wins.
 | Level | Used for | Before the merge | The owner |
 | --- | --- | --- | --- |
 | **1. Read the code** | A project with no risk list yet, or any change the owner wants to read | CI | Reads the change and approves it |
-| **2. Approve the evidence** | Risky paths | CI and a debate review | Reads a [one page summary](templates/owner-summary.md) and approves |
+| **2. Approve the evidence** | Risky paths | CI and a debate review, or one fresh review if the project chooses it | Reads a [one page summary](templates/owner-summary.md) and approves |
 | **3. Agents merge** | All other code | CI and one fresh review | Checks one result after every 2 to 4 merges |
 | **Docs** | Text files outside the risky paths | CI | Nothing |
 
 * **Fresh review:** one reviewer in a new session who did not write the change.
 * **Debate review:** two different models. One finds problems and the other tries to prove it wrong.
+
+A project sets `risky_review = "fresh"` in `factory.toml` when it does not use a second model. One model can miss what another would catch, so the owner makes that choice. The owner's approval is needed either way.
 
 ## What counts as risky
 

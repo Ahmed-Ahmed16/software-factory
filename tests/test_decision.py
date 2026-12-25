@@ -10,9 +10,10 @@ DOCS = ("README.md",)
 DEBATE = record(kind="debate")
 
 
-def outcome(files, comments=(), approved=None, *, old_names=(), default_level=3):
+def outcome(files, comments=(), approved=None, *, old_names=(), default_level=3, risky_review="debate"):
     settings = Settings(
         default_level=default_level,
+        risky_review=risky_review,
         local_check="run checks",
         ci_checks=("check",),
         max_files=3,
@@ -82,6 +83,17 @@ class Decide(unittest.TestCase):
         self.waits(outcome(RISKY, [record()], A), "debate review")
         self.waits(outcome(RISKY, [DEBATE]), "owner's approval")
         self.ready(outcome(RISKY, [DEBATE], A), "Level 2")
+
+    def test_a_project_can_choose_one_fresh_review_for_risky_code(self):
+        doubt = record(risky="yes", reason="effect is unclear")
+        for files, review in ((RISKY, record()), (CODE, doubt)):
+            with self.subTest(files=files):
+                self.waits(outcome(files, [], A, risky_review="fresh"), "No review record")
+                self.waits(outcome(files, [review], risky_review="fresh"), "owner's approval")
+                self.waits(outcome(files, [review], B, risky_review="fresh"), "owner's approval")
+                self.ready(outcome(files, [review], A, risky_review="fresh"), "Level 2")
+        self.waits(outcome(RISKY, [record(p1="1")], A, risky_review="fresh"), "open P0")
+        self.ready(outcome(RISKY, [DEBATE], A, risky_review="fresh"), "Level 2")
 
     def test_an_approval_covers_one_commit(self):
         self.waits(outcome(RISKY, [DEBATE], B), "owner's approval")
