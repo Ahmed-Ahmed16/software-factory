@@ -7,6 +7,7 @@ from gate.settings import Settings
 def settings(default_level=3):
     return Settings(
         default_level=default_level,
+        risky_review="debate",
         local_check="run checks",
         ci_checks=("check",),
         max_files=35,

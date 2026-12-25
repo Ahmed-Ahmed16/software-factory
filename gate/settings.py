@@ -15,6 +15,7 @@ class SettingsError(ValueError):
 @dataclass(frozen=True)
 class Settings:
     default_level: int
+    risky_review: str
     local_check: str
     ci_checks: tuple[str, ...]
     max_files: int
@@ -30,11 +31,16 @@ def load(text: str) -> Settings:
     except tomllib.TOMLDecodeError as error:
         raise SettingsError(f"factory.toml is not valid TOML: {error}") from error
 
-    _keys(data, "the top level", {"version", "default_level", "checks", "files", "risk"})
+    # Left out means the stricter one, so a project has to ask for less.
+    data.setdefault("risky_review", "debate")
+    _keys(data, "the top level", {"version", "default_level", "risky_review", "checks", "files", "risk"})
     if type(data["version"]) is not int or data["version"] != 1:
         raise SettingsError("version must be 1")
     if type(data["default_level"]) is not int or data["default_level"] not in (1, 3):
         raise SettingsError("default_level must be 1 or 3")
+
+    if data["risky_review"] not in ("debate", "fresh"):
+        raise SettingsError('risky_review must be "debate" or "fresh"')
 
     checks = _table(data["checks"], "checks", {"local", "ci"})
     files = _table(data["files"], "files", {"max", "generated", "docs"})
@@ -53,6 +59,7 @@ def load(text: str) -> Settings:
 
     return Settings(
         default_level=data["default_level"],
+        risky_review=data["risky_review"],
         local_check=_text(checks["local"], "checks.local"),
         ci_checks=_texts(checks["ci"], "checks.ci", needs_one=True),
         max_files=files["max"],

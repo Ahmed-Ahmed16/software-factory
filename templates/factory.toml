@@ -6,6 +6,12 @@ version = 1
 # 3: agents merge code outside the risky paths. Use it once the list below is done.
 default_level = 1
 
+# The review a risky change needs before the owner approves it.
+# "debate": two different models. Stricter, and used when this line is missing.
+# "fresh": one reviewer who did not write the change.
+# Gates from before this setting refuse the line. See the README before adding it.
+risky_review = "debate"
+
 [checks]
 # The one command that runs every check on a developer's machine.
 local = "___"

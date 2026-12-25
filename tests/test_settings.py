@@ -36,6 +36,13 @@ class Load(unittest.TestCase):
         self.assertEqual(settings.docs, ("**/*.md",))
         self.assertEqual(settings.risky, ("db/**", "factory.toml", "AGENTS.md"))
 
+    def test_risky_code_needs_a_debate_unless_the_project_says_otherwise(self):
+        self.assertEqual(load(GOOD).risky_review, "debate")
+        for kind in ("debate", "fresh"):
+            with self.subTest(kind=kind):
+                chosen = GOOD.replace("[checks]", f'risky_review = "{kind}"\n[checks]', 1)
+                self.assertEqual(load(chosen).risky_review, kind)
+
     def test_every_example_loads(self):
         examples = sorted((ROOT / "examples").glob("*.toml"))
         self.assertGreaterEqual(len(examples), 2)
@@ -65,6 +72,10 @@ class Load(unittest.TestCase):
             ('paths = ["db/**"]', "paths = [1]", "risk block 1"),
             ('paths = ["db/**"]', 'path = ["db/**"]', "risk block 1"),
             ("[checks]", 'surprise = "x"\n[checks]', "surprise"),
+            ("[checks]", 'risky_review = "none"\n[checks]', "risky_review"),
+            ("[checks]", 'risky_review = "fallback"\n[checks]', "risky_review"),
+            ("[checks]", 'risky_review = ["fresh"]\n[checks]', "risky_review"),
+            ('name = "Data"', 'name = "Data"\nrisky_review = "fresh"', "risky_review"),
             ("[checks]", "[checks", "TOML"),
             ('why = "Hard to undo"', 'why = "Because ___"', "___"),
             ('ci = ["check"]', 'ci = ["check", "___"]', "___"),
