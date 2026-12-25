@@ -92,7 +92,9 @@ class Decide(unittest.TestCase):
                 self.waits(outcome(files, [review], risky_review="fresh"), "owner's approval")
                 self.waits(outcome(files, [review], B, risky_review="fresh"), "owner's approval")
                 self.ready(outcome(files, [review], A, risky_review="fresh"), "Level 2")
-        self.waits(outcome(RISKY, [record(p1="1")], A, risky_review="fresh"), "open P0")
+        for problem in ({"p0": "1"}, {"p1": "1"}):
+            with self.subTest(problem=problem):
+                self.waits(outcome(RISKY, [record(**problem)], A, risky_review="fresh"), "open P0")
         self.ready(outcome(RISKY, [DEBATE], A, risky_review="fresh"), "Level 2")
 
     def test_an_approval_covers_one_commit(self):

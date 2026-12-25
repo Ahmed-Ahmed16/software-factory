@@ -30,13 +30,15 @@ It does not know the language, the framework or the database. A new stack needs 
 2. Fill in the check command and the CI check names.
 3. List the risky paths. Ask of each folder: if this goes wrong, can we undo it, and who gets hurt? The two files in [examples/](examples) show finished lists for different stacks.
 4. Until the list is written, leave `default_level = 1`. The owner then reads every change.
-5. When the list is written, set `default_level = 3`. Risky paths still need the owner.
+5. When the list is written, set `default_level = 3`. Risky paths still need the owner. If the project uses only one model, also set `risky_review = "fresh"`.
 6. Link to [LEVELS.md](LEVELS.md) from the file your agents read first, such as `AGENTS.md`.
 7. Copy [templates/factory-gate.yml](templates/factory-gate.yml) to `.github/workflows/`, and fill in the commit of this repo to use.
 8. Create a label named `owner-approved`.
 9. If the repo is public, or when you make it public later, let the gate start. GitHub blocks its trigger, `pull_request_target`, on public repos, and the approval label then does nothing. See [the trigger](#the-trigger).
 10. Watch the gate on a few pull requests. Until the next step it only reports, and blocks nothing.
 11. Protect the main branch: changes only through pull requests, and both the CI checks and `factory/gate` must be green.
+
+A gate from an older commit refuses a setting it does not know, and then blocks every pull request, even the one that would fix it. So move the commit in `factory-gate.yml` in the same pull request as a new setting, or before it. To go back to an older commit, remove the setting first.
 
 After you make `factory.toml` stricter in any way, such as a new risky path, fewer docs paths or a lower file cap, comment on each open pull request. The gate reads the rules when something happens on a pull request, so one that is already green stays green until then.
 

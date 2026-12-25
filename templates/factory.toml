@@ -9,6 +9,7 @@ default_level = 1
 # The review a risky change needs before the owner approves it.
 # "debate": two different models. Stricter, and used when this line is missing.
 # "fresh": one reviewer who did not write the change.
+# Gates from before this setting refuse the line. See the README before adding it.
 risky_review = "debate"
 
 [checks]
